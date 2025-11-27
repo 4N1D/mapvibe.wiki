@@ -216,11 +216,91 @@ Bước 3.5: Apply Policy cho Photos Bucket
     --bucket mapvibe-photos \
     --policy file://infrastructure/s3-cloudfront/photos-bucket-policy.json
 
-Bước 3.6: Verify Policies Applied
-  # Check static-assets bucket policy
-  aws s3api get-bucket-policy --bucket mapvibe-static-assets
+## Bước 3.6: Verify Policies Applied
+### Check static-assets bucket policy
+`aws s3api get-bucket-policy --bucket mapvibe-static-assets`
+### Check photos bucket policy
+`aws s3api get-bucket-policy --bucket mapvibe-photos`
 
-  # Check photos bucket policy
-  aws s3api get-bucket-policy --bucket mapvibe-photos
+# Bước 4: Cấu hình bucket policies
+## 4.1. Lấy thông tin cần thiết
+### Lấy AWS Account ID
+`aws sts get-caller-identity --query Account --output text`
+### Lấy Distribution ARN
+`aws cloudfront get-distribution --id YOUR_DISTRIBUTION_ID \
+    --query 'Distribution.ARN' --output text`
+Lưu lại:
+  - Account ID (12 digits)
+  - Distribution ARN (dạng arn:aws:cloudfront::123456789012:distribution/E2ABCDEFGHIJK)
 
-Bước 4: Cấu hình bucket policies
+***
+
+###  4.2. Tạo Policy cho Static Assets Bucket <br>
+Tạo file infrastructure/static-bucket-policy.json:
+`  {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "AllowCloudFrontServicePrincipal",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "cloudfront.amazonaws.com"
+        },
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::mapvibe-static-assets/*",
+        "Condition": {
+          "StringEquals": {
+            "AWS:SourceArn": "YOUR_DISTRIBUTION_ARN"
+          }
+        }
+      }
+    ]
+  }`
+<br>
+Thay thế YOUR_DISTRIBUTION_ARN bằng ARN từ bước 4.1
+###  4.3. Apply Policy cho Static Assets
+`aws s3api put-bucket-policy \
+    --bucket mapvibe-static-assets \
+    --policy file://infrastructure/static-bucket-policy.json`
+#### 4.4. Tạo Policy cho Photos Bucket <br>
+`
+  {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "AllowCloudFrontServicePrincipal",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "cloudfront.amazonaws.com"
+        },
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::mapvibe-photos/*",
+        "Condition": {
+          "StringEquals": {
+            "AWS:SourceArn": "YOUR_DISTRIBUTION_ARN"
+          }
+        }
+      },
+      {
+        "Sid": "AllowLambdaUpload",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "lambda.amazonaws.com"
+        },
+        "Action": [
+          "s3:PutObject",
+          "s3:PutObjectAcl"
+        ],
+        "Resource": "arn:aws:s3:::mapvibe-photos/*"
+      }
+    ]
+  }
+`
+<br>
+Thay thế YOUR_DISTRIBUTION_ARN bằng ARN từ bước 4.1
+### 4.5. Apply Policy cho Photos Bucket
+`
+  aws s3api put-bucket-policy \
+    --bucket mapvibe-photos \
+    --policy file://infrastructure/photos-bucket-policy.json
+`
