@@ -222,3 +222,5 @@ Bước 3.6: Verify Policies Applied
 
   # Check photos bucket policy
   aws s3api get-bucket-policy --bucket mapvibe-photos
+
+Bước 4: Cấu hình bucket policies
