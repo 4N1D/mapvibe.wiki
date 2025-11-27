@@ -304,3 +304,51 @@ Thay thế YOUR_DISTRIBUTION_ARN bằng ARN từ bước 4.1
     --bucket mapvibe-photos \
     --policy file://infrastructure/photos-bucket-policy.json
 `
+
+# Bước 4: Upload Frontend Build lên S3
+Mục tiêu:
+
+  - Build ứng dụng Vite
+  - Upload build files lên S3 bucket mapvibe-static-assets
+  - Cấu hình cache headers phù hợp
+  - Test CloudFront distribution
+
+  Commands:
+
+  1. Build ứng dụng Vite:
+  cd apps/web
+  bun run build
+
+  2. Upload assets lên S3 (JS, CSS, images với long-term cache):
+  aws s3 sync dist/ s3://mapvibe-static-assets/ \
+    --delete \
+    --cache-control "public, max-age=31536000, immutable" \
+    --exclude "index.html" \
+    --exclude "*.map"
+
+  Giải thích:
+  - --delete: Xóa files cũ không còn trong build mới
+  - --cache-control "public, max-age=31536000, immutable": Cache 1 năm (vì Vite hash filenames)
+  - --exclude "index.html": Bỏ qua index.html (upload riêng với cache ngắn hơn)
+  - --exclude "*.map": Không upload source maps (production không cần)
+
+  3. Upload index.html riêng (với no-cache để SPA routing hoạt động):
+  aws s3 cp dist/index.html s3://mapvibe-static-assets/ \
+    --cache-control "no-cache, must-revalidate"
+
+  Giải thích:
+  - index.html không được cache để CloudFront luôn lấy version mới nhất
+  - Quan trọng cho SPA routing (404 → index.html)
+
+  Verification:
+
+  1. Check files đã upload chưa:
+  aws s3 ls s3://mapvibe-static-assets/ --recursive
+
+  2. Test CloudFront distribution:
+  curl -I https://d1oasw0quh6m55.cloudfront.net
+
+  Kết quả mong đợi:
+  HTTP/2 200
+  content-type: text/html
+  x-cache: Miss from cloudfront
